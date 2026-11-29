@@ -58,9 +58,9 @@ def strip_trailers(message):
     return "\n".join(lines).strip()
 
 
-def tag_message(root, tag):
+def tag_message(root, ref):
     result = subprocess.run(
-        ["git", "-C", str(root), "for-each-ref", f"refs/tags/{tag}", "--format=%(contents)"],
+        ["git", "-C", str(root), "for-each-ref", ref, "--format=%(contents)"],
         check=True, capture_output=True, text=True,
     )
     return strip_trailers(result.stdout)
@@ -80,11 +80,18 @@ def main():
     repository = os.environ.get("GITHUB_REPOSITORY", "").strip()
     if not tag or not repository:
         raise SystemExit("GITHUB_REF_NAME and GITHUB_REPOSITORY are required")
+    if re.fullmatch(r"v\d+\.\d+\.\d+", tag) is None:
+        raise SystemExit(f"unsupported release tag: {tag}")
     root = Path(__file__).resolve().parent.parent
+    ref = f"refs/tags/{tag}"
+    subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--end-of-options", ref],
+        check=True, capture_output=True, text=True,
+    )
     notes = changelog_section(root, version_token(tag))
     source = "CHANGELOG"
     if not notes:
-        notes = tag_message(root, tag)
+        notes = tag_message(root, ref)
         source = "tag message" if notes else "none"
     if not notes:
         print(
