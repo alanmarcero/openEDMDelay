@@ -1,4 +1,4 @@
-#include "PluginProcessor.h"
+#include "PluginEditor.h"
 #include "suite/PresetBrowser.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <algorithm>
@@ -12,6 +12,56 @@ using namespace oed;
 void require(bool x,const char* why){if(!x)throw std::runtime_error(why);}
 struct Host:juce::AudioPlayHead{PositionInfo info;juce::Optional<PositionInfo> getPosition()const override{return info;}};
 void clean(DelayProcessor& p){for(std::size_t i=0;i<parameterSpecs().size();++i)p.setPlainValue(static_cast<int>(i),parameterSpecs()[i].initial);p.setPlainValue(gridRate,7);p.setPlainValue(routing,0);p.setPlainValue(character,0);p.setPlainValue(mix,100);p.setPlainValue(feedback,0);p.setPlainValue(decay,0);p.setPlainValue(hpSlope,0);p.setPlainValue(lpSlope,0);p.setPlainValue(duck,0);for(int i=0;i<8;++i){p.setPlainValue(baseCount+i*4,i==0?1:0);p.setPlainValue(baseCount+i*4+1,1);p.setPlainValue(baseCount+i*4+2,100);p.setPlainValue(baseCount+i*4+3,0);}}
+void testMidiCc() {
+    DelayProcessor processor;
+    require(processor.acceptsMidi(), "The effect must advertise MIDI input");
+    auto root = processor.parameters.copyState();
+    juce::ValueTree mappings("MidiCcMappings"), mapping("Mapping");
+    mapping.setProperty("id", "mix", nullptr);
+    mapping.setProperty("cc", 127, nullptr);
+    mappings.appendChild(mapping, nullptr);
+    root.appendChild(mappings, nullptr);
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary(*root.createXml(), state);
+    processor.setStateInformation(state.getData(), static_cast<int>(state.getSize()));
+    juce::MemoryBlock saved;
+    processor.getStateInformation(saved);
+    const auto xml = juce::AudioProcessor::getXmlFromBinary(saved.getData(), static_cast<int>(saved.getSize()));
+    const auto reloaded = juce::ValueTree::fromXml(*xml).getChildWithName("MidiCcMappings").getChild(0);
+    require(reloaded.getProperty("id").toString() == "mix" && static_cast<int>(reloaded.getProperty("cc")) == 127,
+            "A MIDI CC mapping must survive a session round trip");
+    DelayProcessor reference;
+    for (auto* effect : {&processor, &reference}) {
+        clean(*effect);
+        effect->prepareToPlay(48000, 96);
+    }
+    juce::AudioBuffer<float> modulated(2, 96), unmodulated(2, 96);
+    for (int channel = 0; channel < 2; ++channel)
+        for (int frame = 0; frame < 96; ++frame)
+            modulated.setSample(channel, frame, 0.3f);
+    unmodulated.makeCopyOf(modulated);
+    juce::MidiBuffer cc, noEvents;
+    cc.addEvent(juce::MidiMessage::controllerEvent(12, 127, 0), 48);
+    processor.processBlock(modulated, cc);
+    reference.processBlock(unmodulated, noEvents);
+    require(std::abs(modulated.getSample(0, 47) - unmodulated.getSample(0, 47)) < 1.0e-6f,
+            "MIDI CC changes audio before its timestamp");
+    require(modulated.getSample(0, 95) > unmodulated.getSample(0, 95) + 0.001f,
+            "MIDI CC does not reach dry/wet mix");
+    require(std::abs(processor.values[mix]->load() - 100.0f) < 0.01f, "MIDI CC must preserve the host parameter value");
+
+    processor.setPlainValue(baseCount, 0.0f);
+    processor.midiCc.assignCc(parameterSpecs()[baseCount].id, 23);
+    processor.midiCc.applyCc(23, 127);
+    TapGrid grid(processor);
+    const juce::Point<float> tapPosition{40.0f, 22.0f};
+    const auto now = juce::Time::getCurrentTime();
+    grid.mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(), tapPosition,
+        juce::ModifierKeys::rightButtonModifier, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+        &grid, &grid, now, tapPosition, now, 1, false));
+    require(!processor.settings().taps[0].enabled, "Tap grid must mute a tap enabled by MIDI CC");
+}
+
 void audio(){
     DelayProcessor p;clean(p);Host host;host.info.setBpm(120);host.info.setIsPlaying(true);host.info.setPpqPosition(0);p.setPlayHead(&host);p.prepareToPlay(48000,256);
     juce::AudioBuffer<float> b(2,24001);b.clear();b.setSample(0,0,1);juce::MidiBuffer m;p.processBlock(b,m);
@@ -642,4 +692,4 @@ static void parameterLocking() {
                 ("unlockAllParams failed for: " + rp->getParameterID()).toRawUTF8());
     }
 }
-int main(int argc,char** argv){juce::ScopedJuceInitialiser_GUI gui;int errors=0;for(const auto& [name,test]:std::initializer_list<std::pair<const char*,void(*)()>>{{"sidechain buses, ducking, undo, A/B, presets",sidechainAndSuite},{"factory voices",factoryVoices},{"previous factory bank",previousFactoryBank},{"factory impulse responses and rhythms",bankAudio},{"filtered tap host tail",filteredTapTail},{"diffusion host tail",diffusionHostTail},{"paged layout and scale",pagedLayoutAndScale},{"host audio/bypass",audio},{"session recall",recall},{"typed values",typedValues},{"malformed parameter state",malformedState},{"preset while bypassed",presetWhileBypassed},{"parameter locking",parameterLocking}})try{test();std::cout<<"PASS "<<name<<'\n';}catch(const std::exception& e){std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';++errors;}try{ui(juce::File::getCurrentWorkingDirectory().getChildFile(argc>1?argv[1]:"docs/screenshots"));std::cout<<"PASS native controls and actual editor screenshots\n";}catch(const std::exception& e){std::cerr<<"FAIL UI: "<<e.what()<<'\n';++errors;}return errors?1:0;}
+int main(int argc,char** argv){juce::ScopedJuceInitialiser_GUI gui;int errors=0;for(const auto& [name,test]:std::initializer_list<std::pair<const char*,void(*)()>>{{"MIDI CC state",testMidiCc},{"sidechain buses, ducking, undo, A/B, presets",sidechainAndSuite},{"factory voices",factoryVoices},{"previous factory bank",previousFactoryBank},{"factory impulse responses and rhythms",bankAudio},{"filtered tap host tail",filteredTapTail},{"diffusion host tail",diffusionHostTail},{"paged layout and scale",pagedLayoutAndScale},{"host audio/bypass",audio},{"session recall",recall},{"typed values",typedValues},{"malformed parameter state",malformedState},{"preset while bypassed",presetWhileBypassed},{"parameter locking",parameterLocking}})try{test();std::cout<<"PASS "<<name<<'\n';}catch(const std::exception& e){std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';++errors;}try{ui(juce::File::getCurrentWorkingDirectory().getChildFile(argc>1?argv[1]:"docs/screenshots"));std::cout<<"PASS native controls and actual editor screenshots\n";}catch(const std::exception& e){std::cerr<<"FAIL UI: "<<e.what()<<'\n';++errors;}return errors?1:0;}

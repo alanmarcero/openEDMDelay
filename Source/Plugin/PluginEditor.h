@@ -1,5 +1,6 @@
 #pragma once
 #include "PluginProcessor.h"
+#include "suite/MidiCcControls.h"
 #include "DelayLookAndFeel.h"
 #include "suite/PresetBrowser.h"
 namespace oed {
@@ -50,8 +51,8 @@ private:
     std::array<std::unique_ptr<juce::Component>,parameterCount> controls;
     std::array<std::unique_ptr<juce::Label>,parameterCount> labels;
     std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment>> sliders;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment>> combos;
-    std::vector<std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment>> buttons;
+    std::vector<std::unique_ptr<MidiCcComboBoxAttachment>> combos;
+    std::vector<std::unique_ptr<MidiCcButtonAttachment>> buttons;
     juce::ComboBox preset,pattern,selectedTap;
     juce::TextButton prevPreset{"<"}, nextPreset{">"};
     juce::TextButton pageMain{"MAIN"}, pageGroove{"GROOVE & TAPS"}, pageFx{"FX & GLITCH"};

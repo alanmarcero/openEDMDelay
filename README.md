@@ -31,6 +31,8 @@ Start with **Ping-Pong / Dotted Eighth** on a pluck, **Tape Dub / Quarter** on a
 
 ## Features
 
+Right-click a parameter control and choose **MIDI CC** to assign CC 0–127 or clear its assignment. Assignments stay with the plugin instance across preset changes and are saved with the DAW session.
+
 - **Eight taps:** Enable each tap, set its grid position and level, and place it in the stereo field. Drag the tap display to change time, level, or pan. Right-click a tap to mute it.
 - **Beat grid:** Choose straight, dotted, or triplet divisions from 1/32 to a dotted whole note. Each tap can use 1–16 steps, for phrases up to 96 beats.
 - **Stereo and character:** Choose Stereo, Ping Pong, or Mono routing. Ping Pong crossfeeds each repeat so a single delay bounces left and right. Stereo follows each tap's pan. Choose Digital, Tape, BBD, or Lo-fi for the feedback sound. Tape, BBD, and Lo-fi shape the repeats with saturation and tone. Motion sets wobble depth for Tape and BBD. Wobble Rate ranges from 0.05 to 8 Hz with five waveforms. Square and random shapes are smoothed so they do not click.

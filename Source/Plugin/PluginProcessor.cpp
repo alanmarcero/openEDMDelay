@@ -1,5 +1,6 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "suite/MidiCcSpans.h"
 #include <algorithm>
 #include <cmath>
 #include <locale>
@@ -49,25 +50,53 @@ bool DelayProcessor::isBusesLayoutSupported(const BusesLayout& l)const {
     return side.isDisabled()||side==juce::AudioChannelSet::mono()||side==juce::AudioChannelSet::stereo();
 }
 void DelayProcessor::processBlock(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi) {
+    processAudio(buffer, midi, false);
+}
+void DelayProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,juce::MidiBuffer& midi) {
+    processAudio(buffer, midi, true);
+}
+void DelayProcessor::processAudio(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& midi, bool hostBypassed) {
     juce::ScopedNoDenormals noDenormals;
     for(int c=getTotalNumInputChannels();c<buffer.getNumChannels();++c)buffer.clear(c,0,buffer.getNumSamples());
     if(buffer.getNumChannels()==0)return;
-    if(values[bypass]->load()>.5f){processBlockBypassed(buffer,midi);return;}
-    const bool requested=resetPending.exchange(false);
-    if(wasBypassed||requested){engine.reset();wasBypassed=false;}
-    const auto transport=updateClock(buffer.getNumSamples());
+    const auto* head = getPlayHead();
+    const auto position = head != nullptr && wrapperType != wrapperType_Standalone
+        ? head->getPosition() : juce::Optional<juce::AudioPlayHead::PositionInfo>{};
     juce::AudioBuffer<float> side;
     if(getBusCount(true)>1) if(auto* bus=getBus(true,1);bus!=nullptr&&bus->isEnabled()) side=getBusBuffer(buffer,true,1);
     const float* sideL=side.getNumChannels()>0?side.getReadPointer(0):nullptr;
     const float* sideR=side.getNumChannels()>1?side.getReadPointer(1):nullptr;
     const int mainChannels=std::max(1,getMainBusNumInputChannels());
-    engine.process(buffer.getWritePointer(0),mainChannels>1?buffer.getWritePointer(1):nullptr,buffer.getNumSamples(),settings(),transport,sideL,sideR);
-    duckMeter.store(engine.duckGain());
-    captureScope(sideL,sideR,buffer.getNumSamples(),transport.ppq,transport.bpm,duckMeter.load());
-    float peak=0.f;const int measured=std::min(buffer.getNumChannels(),mainChannels);
-    for(int c=0;c<measured;++c) peak=std::max(peak,buffer.getMagnitude(c,0,buffer.getNumSamples()));
-    float prevPeak=outputPeak.load(std::memory_order_relaxed);
-    while(peak>prevPeak&&!outputPeak.compare_exchange_weak(prevPeak,peak,std::memory_order_relaxed)){}
+    const int measured = std::min(buffer.getNumChannels(), mainChannels);
+    renderMidiCcSpans(midi, buffer.getNumSamples(), midiCc, [&](int offset, int count) {
+        const auto transport = updateClock(count, offset, position);
+        if (hostBypassed || midiCc.valueFor(values[bypass]) > 0.5f) {
+            if (!wasBypassed) {
+                engine.reset();
+                wasBypassed = true;
+            }
+            duckMeter.store(1);
+            outputPeak.store(0);
+            return;
+        }
+        const bool requested = resetPending.exchange(false);
+        if (wasBypassed || requested) {
+            engine.reset();
+            wasBypassed = false;
+        }
+        const auto* sideLeft = sideL == nullptr ? nullptr : sideL + offset;
+        const auto* sideRight = sideR == nullptr ? nullptr : sideR + offset;
+        engine.process(buffer.getWritePointer(0, offset),
+                       measured > 1 ? buffer.getWritePointer(1, offset) : nullptr,
+                       count, settings(), transport, sideLeft, sideRight);
+        duckMeter.store(engine.duckGain());
+        captureScope(sideLeft, sideRight, count, transport.ppq, transport.bpm, duckMeter.load());
+        float peak = 0.f;
+        for (int channel = 0; channel < measured; ++channel)
+            peak = std::max(peak, buffer.getMagnitude(channel, offset, count));
+        float prevPeak = outputPeak.load(std::memory_order_relaxed);
+        while (peak > prevPeak && !outputPeak.compare_exchange_weak(prevPeak, peak, std::memory_order_relaxed)) {}
+    });
 }
 void DelayProcessor::captureScope(const float* left,const float* right,int frames,double ppq,double bpm,float duck) {
     if(frames<=0||currentSampleRate<=0) return;
@@ -94,28 +123,28 @@ void DelayProcessor::captureScope(const float* left,const float* right,int frame
         scopeHead.store(bin,std::memory_order_relaxed);
     }
 }
-Transport DelayProcessor::updateClock(int frames) {
-    Transport clock{values[tempo]->load(),internalPhase,true};
-    bool synced=false, playing=true;
-    if(auto* head=getPlayHead(); head && wrapperType!=wrapperType_Standalone) {
-        if(auto position=head->getPosition()) {
-            playing=position->getIsPlaying();
-            if(auto bpm=position->getBpm(); bpm && std::isfinite(*bpm) && *bpm>=20 && *bpm<=400) {
-                clock.bpm=*bpm;
-                synced=true;
-            }
-            if(playing) if(auto ppq=position->getPpqPosition(); ppq && std::isfinite(*ppq)) clock.ppq=*ppq;
+Transport DelayProcessor::updateClock(int frames, int offset,
+                                      const juce::Optional<juce::AudioPlayHead::PositionInfo>& position) {
+    Transport clock {midiCc.valueFor(values[tempo]), internalPhase, true};
+    bool synced = false;
+    const bool playing = !position || position->getIsPlaying();
+    if (position) {
+        if (auto bpm = position->getBpm(); bpm && std::isfinite(*bpm) && *bpm >= 20 && *bpm <= 400) {
+            clock.bpm = *bpm;
+            synced = true;
+        }
+        if (auto ppq = position->getPpqPosition(); playing && ppq && std::isfinite(*ppq)) {
+            if (offset == 0)
+                clock.ppq = *ppq;
+            else if (synced)
+                clock.ppq = *ppq + offset / currentSampleRate * clock.bpm / 60;
         }
     }
     displayedBpm.store(clock.bpm);
     hostSync.store(synced);
-    if(playing) displayedPhase.store(clock.ppq);
-    internalPhase=clock.ppq+frames/currentSampleRate*clock.bpm/60;
+    if (playing && offset == 0) displayedPhase.store(clock.ppq);
+    internalPhase = clock.ppq + frames / currentSampleRate * clock.bpm / 60;
     return clock;
-}
-void DelayProcessor::processBlockBypassed(juce::AudioBuffer<float>& buffer,juce::MidiBuffer&) {
-    updateClock(buffer.getNumSamples());
-    if(!wasBypassed){engine.reset();wasBypassed=true;}duckMeter.store(1);outputPeak.store(0);
 }
 double DelayProcessor::getTailLengthSeconds()const {
     const auto s=settings();double last=0,latest=0,filterTail=0;
@@ -367,6 +396,8 @@ bool DelayProcessor::restoreParameters(const void* data,int size,bool preserveLo
     if(xml==nullptr||!xml->hasTagName(parameters.state.getType())) return false;
     xml->removeAttribute("abA");xml->removeAttribute("abB");xml->removeAttribute("abActive");
     auto state=juce::ValueTree::fromXml(*xml);if(!state.isValid()) return false;
+    if (auto mappings = state.getChildWithName("MidiCcMappings"); mappings.isValid())
+        state.removeChild(mappings, nullptr);
     for(const auto& spec:parameterSpecs()) {
         int matches=0;
         for(const auto& child:state)if(child.getProperty("id").toString()==spec.id) {
@@ -422,6 +453,7 @@ void DelayProcessor::getStateInformation(juce::MemoryBlock& block) {
     ab.captureActive();
     auto state=parameters.copyState();state.setProperty("program",program.load(),nullptr);state.setProperty("programBank",oldBank.load()?0:3,nullptr);
     state.setProperty("presetName",presetName,nullptr);state.setProperty("presetModified",presetModified,nullptr);
+    midiCc.writeState(state);
     if(auto xml=state.createXml()) {
         xml->setAttribute("abActive",ab.active());
         xml->setAttribute("abA",ab.slot(0).toBase64Encoding());
@@ -449,6 +481,7 @@ void DelayProcessor::setStateInformation(const void* data,int size) {
         editorHeight.store(juce::jlimit(595,1360,xml->getIntAttribute("editorHeight",850)),std::memory_order_relaxed);
     }
     if(!restoreParameters(data,size,false)) return;
+    midiCc.restoreState(juce::ValueTree::fromXml(*xml));
     unlockAllParams();
     if(xml->hasAttribute("lockedParams")) {
         const auto lockedIds=juce::StringArray::fromTokens(xml->getStringAttribute("lockedParams"),",","");

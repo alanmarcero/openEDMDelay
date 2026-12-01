@@ -1,6 +1,7 @@
 #pragma once
 #include "Parameters.h"
 #include "suite/ABCompare.h"
+#include "suite/MidiCcMapping.h"
 #include "suite/ParameterUndo.h"
 #include <atomic>
 #include <array>
@@ -10,7 +11,7 @@ public:
     static constexpr int scopeBinCount=64;
     DelayProcessor();
     const juce::String getName() const override {return "openEDMDelay";}
-    bool acceptsMidi() const override {return false;}
+    bool acceptsMidi() const override {return true;}
     bool producesMidi() const override {return false;}
     double getTailLengthSeconds() const override;
     void prepareToPlay(double,int) override;
@@ -50,11 +51,12 @@ public:
     void setParamLocked(const juce::String& paramId,bool locked);
     void unlockAllParams();
     bool hasAnyLockedParam() const;
-    Settings settings() const {return readSettings(values);}
+    Settings settings() const {return readSettings(values, midiCc);}
     float scopeSidechain(int bin) const {return sideScope[static_cast<std::size_t>(juce::jlimit(0,scopeBinCount-1,bin))].load(std::memory_order_relaxed);}
     float scopeDuck(int bin) const {return duckScope[static_cast<std::size_t>(juce::jlimit(0,scopeBinCount-1,bin))].load(std::memory_order_relaxed);}
     int scopePlayhead() const {return scopeHead.load(std::memory_order_relaxed);}
     juce::AudioProcessorValueTreeState parameters;
+    MidiCcMapping midiCc {parameters};
     suite::ParameterUndo history;
     suite::ABCompare ab;
     ParameterValues values{};
@@ -62,7 +64,8 @@ public:
     std::atomic<bool> hostSync{false};
     std::atomic<float> duckMeter{1},outputPeak{0};
 private:
-    Transport updateClock(int frames);
+    void processAudio(juce::AudioBuffer<float>&, const juce::MidiBuffer&, bool hostBypassed);
+    Transport updateClock(int frames, int offset, const juce::Optional<juce::AudioPlayHead::PositionInfo>& position);
     void captureScope(const float* left,const float* right,int frames,double ppq,double bpm,float duck);
     void setPlainValueIfUnlocked(int id,float value);
     DelayEngine engine;

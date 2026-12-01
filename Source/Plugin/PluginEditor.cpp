@@ -110,6 +110,9 @@ struct LockableSlider final : juce::Slider {
         if (e.mods.isPopupMenu()) return;
         juce::Slider::mouseDrag(e);
     }
+    void mouseDoubleClick(const juce::MouseEvent& e) override {
+        if (!e.mods.isPopupMenu()) juce::Slider::mouseDoubleClick(e);
+    }
     void mouseUp(const juce::MouseEvent& e) override {
         if (e.mods.isPopupMenu()) return;
         juce::Slider::mouseUp(e);
@@ -233,13 +236,13 @@ void TapGrid::mouseDown(const juce::MouseEvent& e) {
     if (onTapEdited) onTapEdited();
     if (e.mods.isRightButtonDown()) {
         owner.history.beginGesture();
-        owner.setPlainValue(id, owner.values[static_cast<std::size_t>(id)]->load() > 0.5f ? 0.0f : 1.0f);
+        owner.setPlainValue(id, owner.midiCc.valueFor(owner.values[static_cast<std::size_t>(id)]) > 0.5f ? 0.0f : 1.0f);
         owner.history.endGesture();
         dragging = -1;
         repaint();
         return;
     }
-    startLevel = owner.values[static_cast<std::size_t>(id + 2)]->load();
+    startLevel = owner.midiCc.valueFor(owner.values[static_cast<std::size_t>(id + 2)]);
     for (int p : {id + 1, id + 2})
         owner.parameters.getParameter(parameterSpecs()[static_cast<std::size_t>(p)].id)->beginChangeGesture();
     owner.setPlainValue(id, 1.0f);
@@ -433,7 +436,7 @@ void DelayEditor::makeControl(int i) {
         c->setTitle(i == bypass ? "Bypass" : "Tap " + juce::String(tapNumber) + " enable");
         c->setTooltip(i == bypass ? "Bypass the delay effect." : "Enable or bypass tap " + juce::String(tapNumber) + ".");
         content.addAndMakeVisible(*c);
-        buttons.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(owner.parameters, spec.id, *c));
+        buttons.push_back(std::make_unique<MidiCcButtonAttachment>(owner.parameters, owner.midiCc, spec.id, *c));
         controls[static_cast<std::size_t>(i)] = std::move(c);
         return;
     }
@@ -447,7 +450,7 @@ void DelayEditor::makeControl(int i) {
         c->setColour(juce::ComboBox::outlineColourId, colour);
         c->setComponentID(spec.id);
         content.addAndMakeVisible(*c);
-        combos.push_back(std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment>(owner.parameters, spec.id, *c));
+        combos.push_back(std::make_unique<MidiCcComboBoxAttachment>(owner.parameters, owner.midiCc, spec.id, *c));
         controls[static_cast<std::size_t>(i)] = std::move(c);
         return;
     }
@@ -921,6 +924,10 @@ void DelayEditor::showLockMenu(int paramIndex) {
         menu.addSeparator();
         menu.addItem(2, "Unlock all parameters");
     }
+    juce::PopupMenu cc;
+    owner.midiCc.addMenuItems(cc, spec.id);
+    menu.addSubMenu("MIDI CC", cc);
+
     juce::Component::SafePointer<DelayEditor> safeThis(this);
     const auto paramId = spec.id;
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(controls[static_cast<std::size_t>(paramIndex)].get()),
@@ -932,6 +939,8 @@ void DelayEditor::showLockMenu(int paramIndex) {
             } else if (result == 2) {
                 safeThis->owner.unlockAllParams();
                 safeThis->content.repaint();
+            } else {
+                safeThis->owner.midiCc.applyMenuItem(paramId, result);
             }
         });
 }
@@ -966,7 +975,9 @@ void DelayEditor::timerCallback() {
 
     bool locksChanged = false;
     for (std::size_t i = 0; i < parameterCount; ++i) {
-        const bool locked = owner.isParamLocked(parameterSpecs()[i].id);
+        const auto& id = parameterSpecs()[i].id;
+        refreshMidiCcControl(*controls[i], id, owner.parameters, owner.midiCc);
+        const bool locked = owner.isParamLocked(id);
         if (shownLocks[i] != locked) {
             shownLocks[i] = locked;
             locksChanged = true;

@@ -1,4 +1,5 @@
 #include "Parameters.h"
+#include "suite/MidiCcMapping.h"
 namespace oed {
 const juce::StringArray& rateNames() {static const juce::StringArray names{"1/32","1/16 T","1/16","1/8 T","1/8","1/8 D","1/4 T","1/4","1/4 D","1/2","1/32 D","1/16 D","1/2 T","1/2 D","1/1","1/1 D"};return names;}
 const std::array<ParameterSpec,parameterCount>& parameterSpecs() {
@@ -107,8 +108,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout() {
         }
     }return layout;
 }
-Settings readSettings(const ParameterValues& v) {
-    const auto get=[&](int p){return v[static_cast<std::size_t>(p)]->load(std::memory_order_relaxed);};
+Settings readSettings(const ParameterValues& v, const MidiCcMapping& midiCc) {
+    const auto get=[&](int p){return midiCc.valueFor(v[static_cast<std::size_t>(p)]);};
     Settings s;s.swing=get(swing)*.01f;s.groove=static_cast<int>(get(groove));s.freeze=get(freeze)>.5f;s.morph=get(patternMorph)*.01f;s.rate=static_cast<int>(get(gridRate));s.routing=static_cast<Routing>(static_cast<int>(get(routing)));s.character=static_cast<Character>(static_cast<int>(get(character)));
     s.feedback=get(feedback)*.01f;s.decay=get(decay)*.01f;s.highPass=get(highPass);s.lowPass=get(lowPass);s.hpSlope=static_cast<int>(get(hpSlope));s.lpSlope=static_cast<int>(get(lpSlope));
     s.drive=get(drive)*.01f;s.motion=get(motion)*.01f;s.wobbleRate=get(wobbleRate);s.wobbleShape=static_cast<WobbleShape>(static_cast<int>(get(wobbleShape)));
