@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.8.5
+
+- Adds right-click MIDI CC parameter assignments saved with the session.
+
 ## v1.8.4
 
 - Clamps sample rates to `[8000, 384000]` Hz in `DelayEngine::prepare` and `DelayProcessor::prepareToPlay`.
