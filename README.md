@@ -2,7 +2,7 @@
 
 Build beat-synced echoes from eight taps. Use it for rhythmic repeats, stereo movement, and reversed echoes.
 
-[Download the latest release](https://github.com/alanmarcero/openEDMDelay/releases/latest) · [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest)
+[Download the latest release](https://github.com/alanmarcero/openEDMDelay-releases/releases/latest) · [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases-releases/releases/latest)
 
 ## Beta
 
@@ -55,7 +55,7 @@ Undo and redo cover knob, button, and preset edits (Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z
 
 ## Install and compatibility
 
-Install the VST3 or AU with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest). Download the standalone app or manual packages from the [latest release](https://github.com/alanmarcero/openEDMDelay/releases/latest).
+Install the VST3 or AU with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases-releases/releases/latest). Download the standalone app or manual packages from the [latest release](https://github.com/alanmarcero/openEDMDelay-releases/releases/latest).
 
 | Platform | Formats |
 | --- | --- |
