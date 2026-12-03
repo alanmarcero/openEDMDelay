@@ -89,7 +89,8 @@ jobs:
       - run: cmake -B build -DOED_BUILD_PLUGIN=OFF -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer" -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
       - run: cmake --build build --parallel 4 && ctest --test-dir build --output-on-failure
   release:
-    if: ${{ always() && startsWith(github.ref, 'refs/tags/v') && needs.native.result == 'success' && (needs.sanitizers.result == 'skipped' || needs.sanitizers.result == 'success') }}
+    # Releases publish to the public -releases repo via ./release.sh.
+    if: false
     needs: [native, sanitizers]
     runs-on: ubuntu-latest
     permissions:

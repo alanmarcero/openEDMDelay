@@ -41,7 +41,7 @@ for relative in ['modules/juce_graphics/image_formats/jpglib/README', 'modules/j
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(juce / relative, target)
 sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True).strip()
-(package / 'SOURCE.txt').write_text(f'openEDMDelay source and build instructions: https://github.com/alanmarcero/openEDMDelay/tree/{sha}\nJUCE 8.0.9 source: https://github.com/juce-framework/JUCE/tree/8.0.9\nmacOS builds are ad hoc signed, not notarized.\n', encoding='utf-8')
+(package / 'SOURCE.txt').write_text(f'openEDMDelay releases: https://github.com/alanmarcero/openEDMDelay-releases (commit {sha})\nJUCE 8.0.9 source: https://github.com/juce-framework/JUCE/tree/8.0.9\nmacOS builds are ad hoc signed, not notarized.\n', encoding='utf-8')
 (root / 'dist').mkdir(exist_ok=True)
 archive = root / 'dist' / f'openEDMDelay-{platform}.zip'
 with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as output:
