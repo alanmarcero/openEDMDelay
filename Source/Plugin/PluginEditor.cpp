@@ -64,18 +64,18 @@ struct LockableControl final : Base {
     using Base::Base;
     std::function<void()> onPopup;
     void mouseDown(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu() && onPopup) {
+        if ((e.mods.isPopupMenu() || e.mods.isAltDown()) && onPopup) {
             onPopup();
             return;
         }
         Base::mouseDown(e);
     }
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu()) return;
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
         Base::mouseDrag(e);
     }
     void mouseUp(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu()) return;
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
         Base::mouseUp(e);
     }
 };
@@ -84,7 +84,7 @@ struct ChildPopupForwarder final : juce::MouseListener {
     juce::Component* target = nullptr;
     std::function<void()> onPopup;
     void mouseDown(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu() && e.originalComponent != target && onPopup)
+        if ((e.mods.isPopupMenu() || e.mods.isAltDown()) && e.originalComponent != target && onPopup)
             onPopup();
     }
 };
@@ -100,53 +100,27 @@ struct LockableSlider final : juce::Slider {
         forwarder.onPopup = std::move(cb);
     }
     void mouseDown(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu() && onPopup) {
+        if ((e.mods.isPopupMenu() || e.mods.isAltDown()) && onPopup) {
             onPopup();
             return;
         }
         juce::Slider::mouseDown(e);
     }
     void mouseDrag(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu()) return;
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
         juce::Slider::mouseDrag(e);
     }
     void mouseDoubleClick(const juce::MouseEvent& e) override {
-        if (!e.mods.isPopupMenu()) juce::Slider::mouseDoubleClick(e);
+        if (!(e.mods.isPopupMenu() || e.mods.isAltDown())) juce::Slider::mouseDoubleClick(e);
     }
     void mouseUp(const juce::MouseEvent& e) override {
-        if (e.mods.isPopupMenu()) return;
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
         juce::Slider::mouseUp(e);
     }
 private:
     std::function<void()> onPopup;
     ChildPopupForwarder forwarder;
 };
-
-void drawPadlock(juce::Graphics& g, juce::Rectangle<float> badge, float alpha) {
-    g.setColour(theme::kBackground.withAlpha(0.85f * alpha));
-    g.fillRoundedRectangle(badge.expanded(1.5f, 1.0f), 3.0f);
-
-    const float cx = badge.getCentreX();
-    const float bodyW = 7.5f;
-    const float bodyH = 5.5f;
-    const float bodyX = cx - bodyW * 0.5f;
-    const float bodyY = badge.getBottom() - bodyH - 1.0f;
-    const float shackleR = 2.3f;
-
-    juce::Path shackle;
-    shackle.addCentredArc(cx, bodyY - 0.5f, shackleR, shackleR, 0.0f,
-                          -juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi, true);
-    shackle.startNewSubPath(cx - shackleR, bodyY - 0.5f);
-    shackle.lineTo(cx - shackleR, bodyY + 0.8f);
-    shackle.startNewSubPath(cx + shackleR, bodyY - 0.5f);
-    shackle.lineTo(cx + shackleR, bodyY + 0.8f);
-    g.setColour(theme::kAccentB.withAlpha(alpha));
-    g.strokePath(shackle, juce::PathStrokeType(1.4f));
-
-    g.fillRoundedRectangle(bodyX, bodyY, bodyW, bodyH, 1.4f);
-    g.setColour(theme::kBackground.withAlpha(alpha));
-    g.fillEllipse(cx - 0.9f, bodyY + bodyH * 0.5f - 0.9f, 1.8f, 1.8f);
-}
 
 } // namespace
 
@@ -919,11 +893,7 @@ void DelayEditor::showLockMenu(int paramIndex) {
     const auto& spec = parameterSpecs()[static_cast<std::size_t>(paramIndex)];
     const bool locked = owner.isParamLocked(spec.id);
     juce::PopupMenu menu;
-    menu.addItem(1, (locked ? "Unlock " : "Lock ") + spec.name);
-    if (owner.hasAnyLockedParam()) {
-        menu.addSeparator();
-        menu.addItem(2, "Unlock all parameters");
-    }
+    menu.addItem(1, "Lock Param", true, locked);
     juce::PopupMenu cc;
     owner.midiCc.addMenuItems(cc, spec.id);
     menu.addSubMenu("MIDI CC", cc);
@@ -939,12 +909,6 @@ void DelayEditor::showLockMenu(int paramIndex) {
             if (safeThis == nullptr) return;
             if (result == 1) {
                 safeThis->owner.setParamLocked(paramId, !locked);
-                safeThis->content.repaint();
-                return;
-            }
-            if (result == 2) {
-                safeThis->owner.unlockAllParams();
-                safeThis->content.repaint();
                 return;
             }
             if (!safeThis->owner.midiCc.applyMenuItem(paramId, result))
@@ -952,45 +916,15 @@ void DelayEditor::showLockMenu(int paramIndex) {
         });
 }
 
-void DelayEditor::paintLockIndicators(juce::Graphics& g) {
-    for (int i = 0; i < parameterCount; ++i) {
-        const auto idx = static_cast<std::size_t>(i);
-        auto* control = controls[idx].get();
-        if (control == nullptr || !control->isVisible()) continue;
-        if (!owner.isParamLocked(parameterSpecs()[idx].id)) continue;
-
-        const auto r = control->getBounds().toFloat();
-        juce::Rectangle<float> badge{r.getRight() - 13.0f, r.getY() + 2.0f, 11.0f, 12.0f};
-        if (dynamic_cast<juce::ComboBox*>(control) != nullptr) {
-            badge = {r.getRight() - 28.0f, r.getY() + 3.0f, 11.0f, 12.0f};
-        } else if (auto* s = dynamic_cast<juce::Slider*>(control)) {
-            if (s->getSliderStyle() == juce::Slider::LinearHorizontal &&
-                s->getTextBoxPosition() == juce::Slider::TextBoxRight) {
-                badge = {r.getRight() - static_cast<float>(s->getTextBoxWidth()) - 13.0f, r.getY() + 1.0f, 11.0f, 12.0f};
-            } else if (s->getSliderStyle() == juce::Slider::LinearBar) {
-                badge = {r.getRight() - 15.0f, r.getY() + 4.0f, 11.0f, 12.0f};
-            }
-        }
-        drawPadlock(g, badge, control->getAlpha());
-    }
-}
-
 void DelayEditor::timerCallback() {
     syncPresetDisplay();
     const auto s = owner.settings();
     updateControlStates(s);
 
-    bool locksChanged = false;
     for (std::size_t i = 0; i < parameterCount; ++i) {
         const auto& id = parameterSpecs()[i].id;
         refreshMidiCcControl(*controls[i], id, owner.parameters, owner.midiCc);
-        const bool locked = owner.isParamLocked(id);
-        if (shownLocks[i] != locked) {
-            shownLocks[i] = locked;
-            locksChanged = true;
-        }
     }
-    if (locksChanged) content.repaint();
 
     undoButton.setEnabled(owner.history.canUndo());
     redoButton.setEnabled(owner.history.canRedo());
