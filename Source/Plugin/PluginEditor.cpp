@@ -927,21 +927,28 @@ void DelayEditor::showLockMenu(int paramIndex) {
     juce::PopupMenu cc;
     owner.midiCc.addMenuItems(cc, spec.id);
     menu.addSubMenu("MIDI CC", cc);
+    juce::PopupMenu valueMenu;
+    std::vector<float> valueItems;
+    owner.midiCc.addValueMenuItems(valueMenu, spec.id, valueItems);
+    menu.addSubMenu("Value", valueMenu);
 
     juce::Component::SafePointer<DelayEditor> safeThis(this);
     const auto paramId = spec.id;
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(controls[static_cast<std::size_t>(paramIndex)].get()),
-        [safeThis, paramId, locked](int result) {
+        [safeThis, paramId, locked, values = std::move(valueItems)](int result) {
             if (safeThis == nullptr) return;
             if (result == 1) {
                 safeThis->owner.setParamLocked(paramId, !locked);
                 safeThis->content.repaint();
-            } else if (result == 2) {
+                return;
+            }
+            if (result == 2) {
                 safeThis->owner.unlockAllParams();
                 safeThis->content.repaint();
-            } else {
-                safeThis->owner.midiCc.applyMenuItem(paramId, result);
+                return;
             }
+            if (!safeThis->owner.midiCc.applyMenuItem(paramId, result))
+                safeThis->owner.midiCc.applyValueMenuItem(paramId, result, values);
         });
 }
 
