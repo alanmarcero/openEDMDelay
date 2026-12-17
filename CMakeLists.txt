@@ -38,7 +38,8 @@ if(OED_BUILD_PLUGIN)
         FORMATS ${OED_FORMATS} VST3_CATEGORIES Fx Delay
         AU_MAIN_TYPE kAudioUnitType_Effect
         IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE
-        IS_MIDI_EFFECT FALSE EDITOR_WANTS_KEYBOARD_FOCUS TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
+        IS_MIDI_EFFECT FALSE EDITOR_WANTS_KEYBOARD_FOCUS TRUE COPY_PLUGIN_AFTER_BUILD FALSE
+        ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
     target_sources(openEDMDelay PRIVATE Source/Plugin/Parameters.cpp Source/Plugin/PluginProcessor.cpp Source/Plugin/PluginEditor.cpp Source/Plugin/DelayLookAndFeel.cpp Source/suite/ParameterUndo.cpp Source/suite/ABCompare.cpp Source/suite/PresetStore.cpp Source/suite/PresetBrowser.cpp)
     target_include_directories(openEDMDelay PUBLIC Source/Plugin Source/Core Source)
     target_compile_definitions(openEDMDelay PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_MODAL_LOOPS_PERMITTED=1)
