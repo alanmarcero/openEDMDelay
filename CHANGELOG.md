@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.8.8
+
+- In BBD mode, a tap at 50% level plays 6 dB below a full tap (it played 12 dB below), each repeat at 50% feedback drops 6.3 dB (it dropped 12.3 dB), and -50 dBFS input repeats at the Digital mode level (it was 15.7 dB lower). BBD programs with feedback ring longer: 3 s after the input stops, the Quarter / Analog tail sits at -74 dB (it sat at -111 dB).
+- With a Stereo offset set, the Gate, Stutter and Reverse glitches act on both channels. They acted on one side only.
+- The README and the Grid rate tooltip give the 96 second delay limit. The README promised 96 beats, which runs past 96 s below 60 BPM.
+- Switch parameters restore as fully on or off when a session loads.
+- The THIRD_PARTY.md file in the release zip names the credited synth by its model only.
+
 ## v1.8.7
 
 - Adds an app icon to the Windows and macOS builds.
