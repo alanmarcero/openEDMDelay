@@ -124,7 +124,7 @@ void DelayEngine::reset() {
     held={};transition=0;reverseMix=0;wobbleValue=0;reverseChunk=1;
     shimmerOffset={};revGrainId={-1,-1,-1,-1};revSpliceOffset={};diffThiranState={};
     tapeMag={};tapePrevH={};tapeHp={};tapeDispIn={};tapeDispOut={};
-    bbdPreLp={};bbdCompRms={};bbdDc={};bbdExpRms={};bbdDeLp={};
+    bbdPreLp={};bbdCompRms={};bbdLineRms={};bbdTapRms={};bbdDc={};bbdExpRms={};bbdDeLp={};
     lofiDitherPrev={};lofiQuantErr={};
     oversampler={};shimmerLpA={};shimmerLpB={};tapeBump={};tapeGapLp={};bbdLpA={};bbdLpB={};lofiPreLp={};lofiRecLp={};
     for(auto& f:hp)f.clear();for(auto& f:lp)f.clear();
@@ -230,6 +230,15 @@ void DelayEngine::process(float* left,float* right,int frames,const Settings& s,
     const float bbdDeAlpha=static_cast<float>(1.0-std::exp(-2.0*pi*std::min(2970.0,sampleRate*0.44)/sampleRate));
     const float bbdRmsAlpha=static_cast<float>(1.0-std::exp(-1.0/(sampleRate*0.008)));
     const float bbdDcAlpha=static_cast<float>(1.0-std::exp(-2.0*pi*18.0/sampleRate));
+    const auto bbdCompress=[bbdRmsAlpha](float x,float& rms) {
+        rms+=bbdRmsAlpha*(x*x-rms);
+        return x*std::min(3.5f,std::sqrt(0.25f/std::max(std::sqrt(std::max(0.f,rms)+1.e-8f),1.e-4f)));
+    };
+    // The 1/3.5 floor mirrors the compressor's 3.5 cap, so quiet input keeps its level.
+    const auto bbdExpand=[bbdRmsAlpha](float w,float& rms) {
+        rms+=bbdRmsAlpha*(w*w-rms);
+        return w*std::clamp(std::sqrt(std::max(0.f,rms)+1.e-8f)/0.25f,1.f/3.5f,3.5f);
+    };
     const float fastPeakRise=static_cast<float>(1.0-std::exp(-1.0/(sampleRate*0.0008)));
     const float fastPeakFall=static_cast<float>(1.0-std::exp(-1.0/(sampleRate*0.005)));
     const float duckAttackSide=static_cast<float>(1.0-std::exp(-1.0/(sampleRate*0.0022)));
@@ -434,18 +443,17 @@ void DelayEngine::process(float* left,float* right,int frames,const Settings& s,
                 l+=shaped[0]*branchGain;
                 r+=shaped[1]*branchGain;
             }
+            // Expand each tap before its gain, so the 1:2 law does not square the tap level.
+            if(s.character==Character::bbd){l=bbdExpand(l,bbdTapRms[j][0]);r=bbdExpand(r,bbdTapRms[j][1]);}
             if(s.routing==Routing::stereo){l*=1-std::max(0.f,pan[j]);r*=1+std::min(0.f,pan[j]);}
             wetL+=l*gain[j];wetR+=r*gain[j];
         }
 
-        // Expand 1:2 and de-emphasize highs to suppress BBD clock hiss.
+        // De-emphasize highs to suppress BBD clock hiss.
         if(s.character==Character::bbd) {
             std::array<float,2> bbdWet{wetL,wetR};
             for(std::size_t ch=0;ch<2;++ch) {
-                const float w=bbdWet[ch];
-                bbdExpRms[ch]+=bbdRmsAlpha*(w*w-bbdExpRms[ch]);
-                const float rmsOut=std::sqrt(std::max(0.f,bbdExpRms[ch])+1.e-8f);
-                const float expanded=w*std::min(3.5f,rmsOut/0.25f);
+                const float expanded=bbdWet[ch];
                 bbdDeLp[ch]+=bbdDeAlpha*(expanded-bbdDeLp[ch]);
                 bbdWet[ch]=bbdDeLp[ch]+(expanded-bbdDeLp[ch])/1.65f;
             }
@@ -460,14 +468,13 @@ void DelayEngine::process(float* left,float* right,int frames,const Settings& s,
         std::array<float,2> dryRouted{routedLeft,routedRight};
 
         // Pre-emphasize highs and 2:1-compress input to match the output expander.
+        std::array<float,2> emphasized=dryRouted;
         if(s.character==Character::bbd) {
             for(std::size_t ch=0;ch<2;++ch) {
                 const float x=dryRouted[ch];
                 bbdPreLp[ch]+=bbdEmpAlpha*(x-bbdPreLp[ch]);
-                const float pre=x+0.65f*(x-bbdPreLp[ch]);
-                bbdCompRms[ch]+=bbdRmsAlpha*(pre*pre-bbdCompRms[ch]);
-                const float rmsIn=std::sqrt(std::max(0.f,bbdCompRms[ch])+1.e-8f);
-                dryRouted[ch]=pre*std::min(3.5f,std::sqrt(0.25f/std::max(rmsIn,1.e-4f)));
+                emphasized[ch]=x+0.65f*(x-bbdPreLp[ch]);
+                dryRouted[ch]=bbdCompress(emphasized[ch],bbdCompRms[ch]);
             }
         }
 
@@ -480,6 +487,11 @@ void DelayEngine::process(float* left,float* right,int frames,const Settings& s,
         const float fwdDryScale=dryActive*(1.f-reverseMix);
         const float loopGain=freezeMix>=1?1.f:feedback+(1-feedback)*freezeMix;
         std::array<float,2> feed{dryRouted[0]*fwdDryScale+fbL*loopGain,dryRouted[1]*fwdDryScale+fbR*loopGain};
+        // Expand the feedback and compress it with the input, so each repeat crosses the compander once. A full freeze keeps the stored loop.
+        if(s.character==Character::bbd&&freezeMix<1) {
+            for(std::size_t ch=0;ch<2;++ch)
+                feed[ch]=bbdCompress(emphasized[ch]*fwdDryScale+bbdExpand(ch==0?fbL:fbR,bbdExpRms[ch])*loopGain,bbdLineRms[ch]);
+        }
 
         const double decimRate=std::clamp(12000.0-drive*4000.0,3200.0,sampleRate*0.75);
         lofiPhase+=decimRate/sampleRate;

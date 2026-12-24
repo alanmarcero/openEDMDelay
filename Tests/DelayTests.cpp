@@ -385,6 +385,23 @@ void bbdCompanderAndClockFilter() {
     };
     const double shortDelay=measureRate(0),longDelay=measureRate(9);
     check(shortDelay>longDelay*4.0,"BBD anti-alias/reconstruction LPF cutoff does not scale inversely with delay time");
+    const auto echoesDb=[&](Character character,float amp,float level) {
+        Render x(sr,20000);
+        auto s=clean();s.rate=2;s.character=character;s.drive=0.f;s.motion=0.f;s.feedback=.5f;s.taps[0].level=level;
+        fillStereoSine(x,400.0,amp,4000);
+        x.run(s,120,256);
+        const auto echoDb=[&](int k){return 10*std::log10(bandPower(x.l,k*6000+1200,k*6000+3600,400,sr));};
+        return std::pair{echoDb(1),echoDb(2)};
+    };
+    const auto [bbdFirst,bbdSecond]=echoesDb(Character::bbd,.25f,1.f);
+    const auto [digitalFirst,digitalSecond]=echoesDb(Character::digital,.25f,1.f);
+    const double halfTapDb=echoesDb(Character::bbd,.25f,.5f).first-bbdFirst;
+    const double quietDb=echoesDb(Character::bbd,.0045f,1.f).first-echoesDb(Character::digital,.0045f,1.f).first;
+    std::cout<<"BBD 50% tap "<<halfTapDb<<" dB, 50% feedback repeat "<<bbdSecond-bbdFirst<<" dB (digital "<<digitalSecond-digitalFirst
+        <<" dB), -50 dBFS input vs digital "<<quietDb<<" dB\n";
+    check(std::abs(halfTapDb+6.02)<1.5,"BBD squares the tap level");
+    check(std::abs((bbdSecond-bbdFirst)-(digitalSecond-digitalFirst))<1.5,"BBD squares the feedback per repeat");
+    check(std::abs(quietDb)<2.0,"BBD expander drops quiet input");
 }
 void loFiAntiAliasAndDither() {
     constexpr double sr=48000;

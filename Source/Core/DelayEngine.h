@@ -68,11 +68,11 @@ private:
     std::array<std::array<double,diffusionStageLengths.size()>,2> diffThiranState{};
     std::array<Filter,2> hp,lp;
     std::array<std::array<Filter,2>,tapCount> tapHp,tapLp,oldTapHp,oldTapLp;
-    std::array<std::array<float,2>,tapCount> tapTone{},oldTapTone{};
+    std::array<std::array<float,2>,tapCount> tapTone{},oldTapTone{},bbdTapRms{};
     std::array<Oversampler2x,2> oversampler{};
     std::array<Svf2,2> shimmerLpA{}, shimmerLpB{}, tapeBump{}, tapeGapLp{}, bbdLpA{}, bbdLpB{}, lofiPreLp{}, lofiRecLp{};
     std::array<double,2> tapeMag{}, tapePrevH{}, tapeHp{}, tapeDispIn{}, tapeDispOut{}, shimmerOffset{};
-    std::array<float,2> bbdPreLp{}, bbdCompRms{}, bbdDc{}, bbdExpRms{}, bbdDeLp{};
+    std::array<float,2> bbdPreLp{}, bbdCompRms{}, bbdLineRms{}, bbdDc{}, bbdExpRms{}, bbdDeLp{};
     std::array<float,2> lofiDitherPrev{}, lofiQuantErr{}, held{};
     std::array<std::int64_t,4> revGrainId{-1,-1,-1,-1};
     std::array<std::array<std::array<double,4>,2>,2> revSpliceOffset{};
