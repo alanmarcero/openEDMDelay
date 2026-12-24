@@ -428,6 +428,10 @@ bool DelayProcessor::restoreParameters(const void* data,int size,bool preserveLo
     {
         suite::SuspendUndo pause(history);
         parameters.replaceState(state);
+        // replaceState skips a bool whose snapped value already matches, so a raw host value such as 0.6 stays.
+        for(auto* parameter:getParameters())
+            if(dynamic_cast<juce::AudioParameterBool*>(parameter)!=nullptr&&parameter->getValue()!=std::round(parameter->getValue()))
+                parameter->setValue(std::round(parameter->getValue()));
         const bool isLegacy=static_cast<int>(state.getProperty("programBank",0))!=3;
         oldBank.store(isLegacy);
         program.store(juce::jlimit(0,getNumPrograms()-1,static_cast<int>(state.getProperty("program",0))));
