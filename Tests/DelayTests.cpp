@@ -471,9 +471,23 @@ void equalPowerTransitionAndBbdVarispeed() {
     const double shifted=bandPower(bbd.l,20600,22200,440,sr),total=energy(bbd.l,20600,22200)/1600.0;
     check(total>1.e-4&&shifted<total*.35,"BBD mode does not use continuous varispeed Doppler slewing on rate changes");
 }
+void glitchBothChannels() {
+    auto s=clean();s.rate=0;s.glitch=Glitch::gate;s.glitchAmount=1;s.stereoOffset=10.f;
+    Render x(48000,48000);
+    for(std::size_t i=0;i<x.l.size();++i)x.l[i]=x.r[i]=static_cast<float>(.5*std::sin(2*3.14159265358979*1000*static_cast<double>(i)/48000));
+    x.run(s);
+    for(const auto* channel:{&x.l,&x.r}) {
+        double quietest=1e9,loudest=0;
+        for(std::size_t i=24000;i+48<=channel->size();i+=48) {
+            double sum=0;for(std::size_t j=i;j<i+48;++j)sum+=(*channel)[j]*(*channel)[j];
+            quietest=std::min(quietest,sum);loudest=std::max(loudest,sum);
+        }
+        check(quietest<loudest*1e-4,"Gate glitch misses the Stereo offset channel");
+    }
+}
 int main() {
     int failed=0;
-    const std::pair<const char*,void(*)()> cases[]={{"shimmer octave shift",shimmerOctaveShift},{"Hermite interpolation all modes",hermiteAllModes},{"tape hysteresis and head bump",tapeHysteresisAndHeadBump},{"BBD compander and clock filter",bbdCompanderAndClockFilter},{"Lo-Fi anti-alias and dither",loFiAntiAliasAndDither},{"Hadamard allpass diffuser",hadamardAllpassDiffuser},{"2x oversampled ZDF feedback",oversampledZdfFeedback},{"WSOLA pre-feedback reverse",wsolaPreFeedbackReverse},{"RMS lookahead dB ducking",rmsLookaheadDbDucking},{"equal-power transition and BBD varispeed",equalPowerTransitionAndBbdVarispeed},{"sidechain duck",sidechainDuck},{"reverse timing",reverseTiming},{"reverse clicks",reverseClicks},{"reverse feedback ping-pong",reverseFeedbackPingPong},{"reverse block size",reverseBlockSize},{"modulation edges",modulationEdges},{"shimmer, stereo Haas, and duck hold",shimmerHaasDuckHold},{"sustained settled hold",sustainedHold},{"settled hold input rejection",settledHoldInput},{"tap probability/ratchets",tapPerformance},{"tap tone",tapTone},{"groove/morph",grooveMorph},{"diffusion",diffusion},{"wobble rate",wobbleRate},{"wobble shape",wobbleShape},{"freeze",freezeLoop},{"fast timing automation",fastTimeAutomation},{"stutter seams",stutterEdges},{"filter automation",filterAutomation},{"extended host-synced grid",extendedGridTiming},{"beat timing",timing},{"routing",routing},{"taps",taps},{"dry/reset",dryAndReset},{"filters",filters},{"effects",effects},{"stability/block size",stable}};
+    const std::pair<const char*,void(*)()> cases[]={{"shimmer octave shift",shimmerOctaveShift},{"Hermite interpolation all modes",hermiteAllModes},{"tape hysteresis and head bump",tapeHysteresisAndHeadBump},{"BBD compander and clock filter",bbdCompanderAndClockFilter},{"Lo-Fi anti-alias and dither",loFiAntiAliasAndDither},{"Hadamard allpass diffuser",hadamardAllpassDiffuser},{"2x oversampled ZDF feedback",oversampledZdfFeedback},{"WSOLA pre-feedback reverse",wsolaPreFeedbackReverse},{"RMS lookahead dB ducking",rmsLookaheadDbDucking},{"equal-power transition and BBD varispeed",equalPowerTransitionAndBbdVarispeed},{"sidechain duck",sidechainDuck},{"reverse timing",reverseTiming},{"reverse clicks",reverseClicks},{"reverse feedback ping-pong",reverseFeedbackPingPong},{"reverse block size",reverseBlockSize},{"modulation edges",modulationEdges},{"shimmer, stereo Haas, and duck hold",shimmerHaasDuckHold},{"glitch with stereo offset",glitchBothChannels},{"sustained settled hold",sustainedHold},{"settled hold input rejection",settledHoldInput},{"tap probability/ratchets",tapPerformance},{"tap tone",tapTone},{"groove/morph",grooveMorph},{"diffusion",diffusion},{"wobble rate",wobbleRate},{"wobble shape",wobbleShape},{"freeze",freezeLoop},{"fast timing automation",fastTimeAutomation},{"stutter seams",stutterEdges},{"filter automation",filterAutomation},{"extended host-synced grid",extendedGridTiming},{"beat timing",timing},{"routing",routing},{"taps",taps},{"dry/reset",dryAndReset},{"filters",filters},{"effects",effects},{"stability/block size",stable}};
     for(const auto& [name,test]:cases)try{test();std::cout<<"PASS "<<name<<'\n';}catch(const std::exception& e){++failed;std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';}
     return failed?1:0;
 }

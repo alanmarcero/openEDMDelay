@@ -63,7 +63,7 @@ private:
     };
     float readHermite(const std::vector<float>&, std::size_t head, std::size_t validCount, double delay) const;
     double sampleRate=48000, phase=0, previousLoop=0, tapeLoop=0, oldLoop=0;
-    std::array<std::vector<float>,2> ring, revRing, wetHistory;
+    std::array<std::vector<float>,2> ring, revRing, wetHistory, glitchedWet;
     std::array<std::array<std::vector<float>,diffusionStageLengths.size()>,2> diffusionHistory;
     std::array<std::array<double,diffusionStageLengths.size()>,2> diffThiranState{};
     std::array<Filter,2> hp,lp;
@@ -84,7 +84,7 @@ private:
     double frozenLoop=1,wobblePhase=0,shimmerPhase=0,reverseChunk=1;bool wasFrozen=false;
     std::array<double,tapCount> delay{}, oldDelay{}, tapeDelay{};
     std::array<float,tapCount> gain{},pan{};
-    std::size_t write=0, revWrite=0, wetWrite=0, diffusionWrite=0, capture=0, valid=0, revValid=0, wetValid=0;
+    std::size_t write=0, revWrite=0, wetWrite=0, diffusionWrite=0, capture=0, valid=0, revValid=0, wetValid=0, glitchedWrite=0, glitchedValid=0;
     int transition=0, sliceSize=1, duckHoldCounter=0;
     double lastSlice=-1;
     float feedback=0,mix=0,width=1,output=1,duck=0,glitchMix=0,drive=0,motion=0;

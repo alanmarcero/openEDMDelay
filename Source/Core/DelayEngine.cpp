@@ -111,12 +111,13 @@ void DelayEngine::prepare(double sr) {
     for(auto& buffer:ring)buffer.assign(static_cast<std::size_t>(sampleRate*96.1)+16,0);
     for(auto& buffer:revRing)buffer.assign(static_cast<std::size_t>(sampleRate*24.1)+16,0);
     for(auto& buffer:wetHistory)buffer.assign(static_cast<std::size_t>(sampleRate*12.1)+8,0);
+    for(auto& buffer:glitchedWet)buffer.assign(static_cast<std::size_t>(sampleRate*.02)+8,0);
     for(auto& channel:diffusionHistory)for(auto& stage:channel)stage.assign(std::max<std::size_t>(64,static_cast<std::size_t>(sampleRate*.08)+8),0);
     duckRmsWindow.assign(std::max<std::size_t>(1,static_cast<std::size_t>(std::lround(sampleRate*0.005))),0.f);
     reset();
 }
 void DelayEngine::reset() {
-    write=revWrite=wetWrite=capture=valid=revValid=wetValid=0;phase=0;lastSlice=-1;initialized=false;
+    write=revWrite=wetWrite=capture=valid=revValid=wetValid=glitchedWrite=glitchedValid=0;phase=0;lastSlice=-1;initialized=false;
     diffusionWrite=0;wobblePhase=0;shimmerPhase=0;diffusion=0;diffusionSize=12;shimmer=0;stereoOffset=0;duckHold=0;
     duckWinPos=0;duckSumSq=0;duckPeakEnv=0;duckGainDb=0;duckHoldCounter=0;lastDuck=1;
     ouState=0;ouSmooth=0;diffModPhase=0;lofiPhase=0;ouCounter=0;lofiCounter=0;
@@ -654,11 +655,14 @@ void DelayEngine::process(float* left,float* right,int frames,const Settings& s,
             wet[ch]+=(effected-wet[ch])*glitchMix;
         }
         wetWrite=(wetWrite+1)%wetHistory[0].size();wetValid=std::min(wetValid+1,wetHistory[0].size());
+        // The offset reads the glitched wet, so both channels get the glitch.
+        glitchedWet[0][glitchedWrite]=wet[0];glitchedWet[1][glitchedWrite]=wet[1];
+        glitchedWrite=(glitchedWrite+1)%glitchedWet[0].size();glitchedValid=std::min(glitchedValid+1,glitchedWet[0].size());
         if(std::abs(stereoOffset)>1.e-3f&&s.routing!=Routing::mono) {
-            const double offsetSamples=std::clamp(std::abs(static_cast<double>(stereoOffset))*sampleRate*.001,0.,static_cast<double>(wetHistory[0].size()-5));
+            const double offsetSamples=std::clamp(std::abs(static_cast<double>(stereoOffset))*sampleRate*.001,0.,static_cast<double>(glitchedWet[0].size()-5));
             const int delayedCh=stereoOffset>0?1:0;
-            const auto& hist=wetHistory[static_cast<std::size_t>(delayedCh)];
-            wet[static_cast<std::size_t>(delayedCh)]=readHermite(hist,wetWrite,wetValid,1.0+offsetSamples);
+            const auto& hist=glitchedWet[static_cast<std::size_t>(delayedCh)];
+            wet[static_cast<std::size_t>(delayedCh)]=readHermite(hist,glitchedWrite,glitchedValid,1.0+offsetSamples);
         }
 
         // Smooth gain in dB over a 5 ms window to prevent clicks and bass ripple.
