@@ -44,6 +44,14 @@ if(OED_BUILD_PLUGIN)
     target_include_directories(openEDMDelay PUBLIC Source/Plugin Source/Core Source)
     target_compile_definitions(openEDMDelay PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_MODAL_LOOPS_PERMITTED=1)
     target_link_libraries(openEDMDelay PRIVATE delay_core DelayAssets juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+    if(APPLE)
+        # The JUCE build steps leave the bundle signatures invalid. Sign each bundle again last.
+        foreach(format IN LISTS OED_FORMATS)
+            add_custom_command(TARGET openEDMDelay_${format} POST_BUILD
+                COMMAND codesign --force --deep --sign - "$<TARGET_BUNDLE_DIR:openEDMDelay_${format}>"
+                VERBATIM)
+        endforeach()
+    endif()
     if(OED_BUILD_TESTS)
         add_executable(openedmdelay_plugin_tests Tests/PluginTests.cpp)
         target_link_libraries(openedmdelay_plugin_tests PRIVATE openEDMDelay delay_core DelayAssets juce::juce_audio_utils)
