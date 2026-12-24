@@ -12,7 +12,7 @@ openEDMDelay processes mono and stereo audio with an optional mono or stereo sid
 
 | Section | Controls and behavior |
 | --- | --- |
-| Tap field and grid | Eight independent taps positioned across 1 to 16 steps on 16 tempo-synced divisions (straight, triplet, and dotted from 1/32 to 1/1 dotted, up to 96 beats). Drag taps on the Tap Field to adjust step and level, right-click to mute, or apply 12 rhythm templates while preserving grid and effects |
+| Tap field and grid | Eight independent taps positioned across 1 to 16 steps on 16 tempo-synced divisions (straight, triplet, and dotted from 1/32 to 1/1 dotted, up to 96 beats). The longest delay is 96 seconds, so below 60 BPM the longest taps play at 96 seconds. Drag taps on the Tap Field to adjust step and level, right-click to mute, or apply 12 rhythm templates while preserving grid and effects |
 | Routing and character | Stereo, Ping Pong, or Mono routing; four feedback characters: Digital (4-point Hermite interpolation), Tape (80 to 110 Hz head-bump resonance and stochastic wow/flutter), BBD (delay-time-scaled filtering, 1:2 companding, varispeed), and Lo-fi (anti-aliased decimation). Includes 2x oversampled feedback saturation, Drive (0% to 100%), Motion (0% to 100%), Wobble rate (0.05 to 8.00 Hz), and 5 wobble shapes (Sine, Triangle, Square, Random walk, Sample & hold) |
 | Time and echo filters | Feedback (0% to 97%), Decay (0% to 100%), Internal BPM (20 to 400 BPM), and feedback High-pass and Low-pass filters (20 Hz to 20 kHz) with selectable Off, 6, 12, 24, or 48 dB/oct slopes |
 | Duck | Beat, Input, or Sidechain ducking (0% to 100%) with tempo-synced Duck rate (16 divisions), Duck hold (0% to 100%), gain-reduction readout, and a beat-locked 2-beat sidechain scope |

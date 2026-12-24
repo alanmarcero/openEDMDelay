@@ -468,7 +468,7 @@ void DelayEditor::makeControl(int i) {
     if (tooltipClient == nullptr) return;
     if (i == decay) tooltipClient->setTooltip("Progressive level falloff across the tap pattern. Feedback controls phrase repeats.");
     if (i == feedback) tooltipClient->setTooltip("Repeat the full phrase from the last active tap. Maximum 97%.");
-    if (i == gridRate) tooltipClient->setTooltip("Each grid step is this note length. T = triplet; D = dotted. Always tempo-synced.");
+    if (i == gridRate) tooltipClient->setTooltip("Each grid step is this note length. T = triplet; D = dotted. Always tempo-synced. The longest delay is 96 seconds.");
     if (i == diffusion) tooltipClient->setTooltip("Smears each echo inside the feedback loop. Higher values make repeats denser.");
     if (i == shimmer) tooltipClient->setTooltip("Octave-up pitch-shifted recirculation inside the feedback loop for lush shimmer echoes.");
     if (i == duckMode) tooltipClient->setTooltip("Beat: rhythmic wet ducking. Input: duck echoes while incoming audio is loud. Sidechain: duck from another track.");
