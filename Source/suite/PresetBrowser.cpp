@@ -51,9 +51,7 @@ PresetBrowser::PresetBrowser(juce::File pluginRoot, PresetHandlers handlersIn)
 void PresetBrowser::setListVisible(bool visible) {
     if (listVisible == visible) return;
     listVisible = visible;
-    list.setVisible(visible);
-    search.setTextToShowWhenEmpty(visible ? "Search" : "Search / preset name", juce::Colour(0xffb4c8d4));
-    resized();
+    rebuild();
 }
 
 void PresetBrowser::resized() {
@@ -66,11 +64,14 @@ void PresetBrowser::resized() {
     row.removeFromRight(4);
     save.setBounds(row.removeFromRight(76));
     row.removeFromRight(4);
-    if (!listVisible) {
+    const bool showList = listVisible || search.getText().trim().isNotEmpty() || !presets.list().empty();
+    list.setVisible(showList);
+    search.setTextToShowWhenEmpty(showList ? "Search" : "Search / preset name", juce::Colour(0xffb4c8d4));
+    if (!showList) {
         search.setBounds(row);
         return;
     }
-    search.setBounds(row.removeFromLeft(140).reduced(0, 0));
+    search.setBounds(row.removeFromLeft(160));
     row.removeFromLeft(4);
     list.setBounds(row);
 }
@@ -113,8 +114,12 @@ void PresetBrowser::rebuild() {
         list.addItem(label, i + 1);
         if (shown[static_cast<std::size_t>(i)].key == selectedKey) selectedId = i + 1;
     }
+    list.setTextWhenNothingSelected(query.trim().isNotEmpty()
+        ? juce::String(shown.size()) + (shown.size() == 1 ? " match" : " matches")
+        : juce::String("Presets"));
     list.setSelectedId(selectedId, juce::dontSendNotification);
     updateActionStates();
+    resized();
 }
 
 void PresetBrowser::choose(int id) {

@@ -560,6 +560,14 @@ static void sidechainAndSuite() {
         .loadUser=[&](const juce::MemoryBlock& block){presets.applyUserPreset(block);}
     });
     browser.setBounds(0,0,544,36);
+    browser.setListVisible(false);
+    auto* compactList=dynamic_cast<juce::ComboBox*>(find(browser,"presetList"));
+    require(compactList!=nullptr&&!compactList->isVisible(),"Compact browser should hide preset list when search is empty and no user presets exist");
+    browser.setSearch("piano");
+    require(compactList->isVisible(),"Compact browser must reveal filtered preset list when searching");
+    browser.setSearch("");
+    require(!compactList->isVisible(),"Compact browser should hide preset list again when search is cleared");
+    browser.setListVisible(true);
     require(browser.visibleNames().size()==presets.getNumPrograms(),"The browser dropped a factory preset");
     browser.setSearch("piano");
     require(browser.visibleNames().size()>=6,"Piano programs are missing from search");

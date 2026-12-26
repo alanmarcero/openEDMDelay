@@ -639,6 +639,7 @@ void DelayEditor::resized() {
 }
 
 void DelayEditor::mouseDown(const juce::MouseEvent& e) {
+    if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
     const float scale = (getWidth() > 0 && getHeight() > 0)
         ? std::min(static_cast<float>(getWidth()) / static_cast<float>(kDesignWidth),
                    static_cast<float>(getHeight()) / static_cast<float>(kDesignHeight))
