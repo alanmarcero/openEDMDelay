@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.8.9
+
+- Revealed the compact `PresetBrowser` match dropdown automatically when typing a search query or when user presets exist, and refreshed all four README screenshots.
+- Fixed unreachable `Choice` control tooltips, added `TapGrid` automation gestures and `L40`/`R40` pan parsing, and guarded the output meter clip latch against right-click and Alt-click.
+
 ## v1.8.8
 
 - In BBD mode, a tap at 50% level plays 6 dB below a full tap (it played 12 dB below), each repeat at 50% feedback drops 6.3 dB (it dropped 12.3 dB), and -50 dBFS input repeats at the Digital mode level (it was 15.7 dB lower). BBD programs with feedback ring longer: 3 s after the input stops, the Quarter / Analog tail sits at -74 dB (it sat at -111 dB).
