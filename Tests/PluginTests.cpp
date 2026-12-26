@@ -142,7 +142,7 @@ static void typedValues() {
     require(std::abs(valueFor(mix,"50")-50)<.01f&&std::abs(valueFor(mix,"50%")-50)<.01f,"Percent entry rejects the % sign");
     require(std::abs(valueFor(highPass,"5k")-5000)<1&&std::abs(valueFor(tapExtraStart+3,"5 kHz")-5000)<1,"Hz entry ignores k");
     require(std::abs(valueFor(output,"+3 dB")-3)<.01f&&std::abs(valueFor(diffusionSize,"0.012 s")-12)<.01f,"dB or s entry failed");
-    require(std::abs(valueFor(baseCount+3,"40 L")+40)<.01f&&std::abs(valueFor(baseCount+3,"C"))<.01f,"Pan entry failed");
+    require(std::abs(valueFor(baseCount+3,"40 L")+40)<.01f&&std::abs(valueFor(baseCount+3,"L40")+40)<.01f&&std::abs(valueFor(baseCount+3,"R40")-40)<.01f&&std::abs(valueFor(baseCount+3,"C"))<.01f,"Pan entry failed");
     require(textFor(highPass,850)=="850 Hz"&&textFor(highPass,6800)=="6.80 kHz"&&textFor(output,3)=="+3.0 dB"&&textFor(output,-.01f)=="0.0 dB","Frequency or gain format");
     require(textFor(diffusionSize,4.5f)=="4.5 ms"&&textFor(diffusionSize,16)=="16 ms"&&textFor(stereoOffset,4)=="+4.0 ms"&&textFor(baseCount+3,-40)=="40 L"&&textFor(baseCount+3,.3f)=="C","Time or pan format");
 }
@@ -274,6 +274,22 @@ void ui(const juce::File& destination){
     auto* previous=dynamic_cast<juce::TextButton*>(find(*e,"prevPreset"));
     auto* next=dynamic_cast<juce::TextButton*>(find(*e,"nextPreset"));
     require(browser&&previous&&next,"Missing preset browser controls");
+    auto* gridComp=dynamic_cast<juce::SettableTooltipClient*>(find(*e,"tapGrid"));
+    require(gridComp!=nullptr&&gridComp->getTooltip().isNotEmpty(),"Tap grid is missing its tooltip");
+    auto* rateCombo=dynamic_cast<juce::SettableTooltipClient*>(find(*e,"rate"));
+    auto* routingCombo=dynamic_cast<juce::SettableTooltipClient*>(find(*e,"routing"));
+    auto* duckCombo=dynamic_cast<juce::SettableTooltipClient*>(find(*e,"duckMode"));
+    auto* glitchCombo=dynamic_cast<juce::SettableTooltipClient*>(find(*e,"glitch"));
+    require(rateCombo&&rateCombo->getTooltip().contains("96 seconds"),"Grid rate tooltip missing 96 s limit");
+    require(routingCombo&&routingCombo->getTooltip().contains("Ping Pong"),"Routing tooltip missing");
+    require(duckCombo&&duckCombo->getTooltip().contains("Sidechain"),"Duck mode tooltip missing");
+    require(glitchCombo&&glitchCombo->getTooltip().contains("Stutter"),"Glitch tooltip missing");
+    const auto beforeRightClick=p.currentPresetName();
+    const auto now=juce::Time::getCurrentTime();
+    const juce::Point<float> prevPt{20.0f,20.0f};
+    static_cast<juce::Component*>(previous)->mouseDown(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),prevPt,juce::ModifierKeys::rightButtonModifier,0.0f,0.0f,0.0f,0.0f,0.0f,previous,previous,now,prevPt,now,1,false));
+    static_cast<juce::Component*>(previous)->mouseUp(juce::MouseEvent(juce::Desktop::getInstance().getMainMouseSource(),prevPt,juce::ModifierKeys::rightButtonModifier,0.0f,0.0f,0.0f,0.0f,0.0f,previous,previous,now,prevPt,now,1,false));
+    require(p.currentPresetName()==beforeRightClick,"Right-clicking previous preset button stepped presets");
     require(previous->getWidth()==40&&previous->getHeight()==40&&next->getWidth()==40&&next->getHeight()==40,"Preset step buttons must be 40x40");
     require(browser->getRootMenu()->getNumItems()==12,"Preset menu should group programs by delay type");
     const auto startName=p.currentPresetName();

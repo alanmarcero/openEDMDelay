@@ -17,6 +17,23 @@ struct PresetHandlers {
 };
 
 // Searchable list of factory programs and user presets. Factory rows cannot be renamed or deleted.
+class SuiteTextButton : public juce::TextButton {
+public:
+    using juce::TextButton::TextButton;
+    void mouseDown(const juce::MouseEvent& e) override {
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
+        juce::TextButton::mouseDown(e);
+    }
+    void mouseDrag(const juce::MouseEvent& e) override {
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
+        juce::TextButton::mouseDrag(e);
+    }
+    void mouseUp(const juce::MouseEvent& e) override {
+        if (e.mods.isPopupMenu() || e.mods.isAltDown()) return;
+        juce::TextButton::mouseUp(e);
+    }
+};
+
 class PresetBrowser : public juce::Component, private juce::Timer {
 public:
     PresetBrowser(juce::File pluginRoot, PresetHandlers handlers);
@@ -61,7 +78,7 @@ private:
     PresetHandlers handlers;
     juce::TextEditor search;
     juce::ComboBox list;
-    juce::TextButton favorite{"Fav"}, save{"Save"}, rename{"Rename"}, remove{"Delete"};
+    SuiteTextButton favorite{"Fav"}, save{"Save"}, rename{"Rename"}, remove{"Delete"};
     std::vector<Row> shown;
     juce::String selectedKey;
     bool listVisible = true;

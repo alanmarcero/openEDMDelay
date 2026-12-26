@@ -98,8 +98,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout makeLayout() {
                 return juce::String(juce::roundToInt(value));
             };
             const auto parse=[unit=s.unit,isPan=s.id.endsWith("Pan")](const juce::String& typed) {
-                const auto trimmed=typed.trim();const float number=trimmed.getFloatValue();
-                if(isPan&&trimmed.containsIgnoreCase("L")) return -std::abs(number);
+                const auto trimmed=typed.trim();
+                if(isPan) {
+                    if(trimmed.equalsIgnoreCase("C")||trimmed.equalsIgnoreCase("center")||trimmed.equalsIgnoreCase("centre")) return 0.f;
+                    const float mag=trimmed.trimCharactersAtStart("LlRr \t").getFloatValue();
+                    return trimmed.containsIgnoreCase("L")?-std::abs(mag):mag;
+                }
+                const float number=trimmed.getFloatValue();
                 if(unit=="Hz"&&trimmed.containsIgnoreCase("k")) return number*1000;
                 if(unit=="ms"&&trimmed.endsWithIgnoreCase("s")&&!trimmed.endsWithIgnoreCase("ms")) return number*1000;
                 return number;

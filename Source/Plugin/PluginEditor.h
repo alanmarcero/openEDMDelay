@@ -4,15 +4,17 @@
 #include "DelayLookAndFeel.h"
 #include "suite/PresetBrowser.h"
 namespace oed {
-class TapGrid final:public juce::Component {
+class TapGrid final:public juce::Component,public juce::SettableTooltipClient {
 public:
-    explicit TapGrid(DelayProcessor& p):owner(p){setComponentID("tapGrid");}
+    explicit TapGrid(DelayProcessor& p);
+    ~TapGrid() override;
     void paint(juce::Graphics&) override;
     void mouseDown(const juce::MouseEvent&) override;
     void mouseDrag(const juce::MouseEvent&) override;
     void mouseUp(const juce::MouseEvent&) override;
     std::function<void()> onTapEdited;
 private:
+    void endDrag();
     DelayProcessor& owner;
     int dragging=-1;
     float startLevel=0;
@@ -52,9 +54,9 @@ private:
     std::vector<std::unique_ptr<MidiCcComboBoxAttachment>> combos;
     std::vector<std::unique_ptr<MidiCcButtonAttachment>> buttons;
     juce::ComboBox preset,pattern,selectedTap;
-    juce::TextButton prevPreset{"<"}, nextPreset{">"};
-    juce::TextButton pageMain{"MAIN"}, pageGroove{"GROOVE & TAPS"}, pageFx{"FX & GLITCH"};
-    juce::TextButton undoButton{"Undo"}, redoButton{"Redo"}, slotA{"A"}, slotB{"B"}, copyAB{"A>B"}, copyBA{"B>A"};
+    suite::SuiteTextButton prevPreset{"<"}, nextPreset{">"};
+    suite::SuiteTextButton pageMain{"MAIN"}, pageGroove{"GROOVE & TAPS"}, pageFx{"FX & GLITCH"};
+    suite::SuiteTextButton undoButton{"Undo"}, redoButton{"Redo"}, slotA{"A"}, slotB{"B"}, copyAB{"A>B"}, copyBA{"B>A"};
     std::unique_ptr<suite::PresetBrowser> browser;
     juce::Component scopeFrame;
     juce::TooltipWindow tooltip{this,650};

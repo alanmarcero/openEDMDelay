@@ -84,6 +84,7 @@ struct ChildPopupForwarder final : juce::MouseListener {
     juce::Component* target = nullptr;
     std::function<void()> onPopup;
     void mouseDown(const juce::MouseEvent& e) override {
+        if (dynamic_cast<const juce::TextEditor*>(e.originalComponent) != nullptr) return;
         if ((e.mods.isPopupMenu() || e.mods.isAltDown()) && e.originalComponent != target && onPopup)
             onPopup();
     }
@@ -123,6 +124,23 @@ private:
 };
 
 } // namespace
+
+TapGrid::TapGrid(DelayProcessor& p) : owner(p) {
+    setComponentID("tapGrid");
+    setTooltip("8-tap rhythm grid. Drag horizontally to set step (1-16) and vertically to set level; right-click a lane to mute or enable that tap.");
+}
+
+TapGrid::~TapGrid() {
+    endDrag();
+}
+
+void TapGrid::endDrag() {
+    if (dragging < 0) return;
+    const int id = baseCount + dragging * 4;
+    for (int p : {id, id + 1, id + 2})
+        owner.parameters.getParameter(parameterSpecs()[static_cast<std::size_t>(p)].id)->endChangeGesture();
+    dragging = -1;
+}
 
 void TapGrid::paint(juce::Graphics& g) {
     const auto s = owner.settings();
@@ -205,19 +223,22 @@ void TapGrid::paint(juce::Graphics& g) {
 }
 
 void TapGrid::mouseDown(const juce::MouseEvent& e) {
-    dragging = juce::jlimit(0, 7, static_cast<int>((e.position.y - 19.0f) / 21.5f));
-    const int id = baseCount + dragging * 4;
+    if (e.mods.isAltDown() && !e.mods.isPopupMenu()) return;
+    const int tap = juce::jlimit(0, 7, static_cast<int>((e.position.y - 19.0f) / 21.5f));
+    const int id = baseCount + tap * 4;
     if (onTapEdited) onTapEdited();
-    if (e.mods.isRightButtonDown()) {
-        owner.history.beginGesture();
-        owner.setPlainValue(id, owner.midiCc.valueFor(owner.values[static_cast<std::size_t>(id)]) > 0.5f ? 0.0f : 1.0f);
-        owner.history.endGesture();
-        dragging = -1;
+    if (e.mods.isPopupMenu()) {
+        const float next = owner.midiCc.valueFor(owner.values[static_cast<std::size_t>(id)]) > 0.5f ? 0.0f : 1.0f;
+        auto* enableParam = owner.parameters.getParameter(parameterSpecs()[static_cast<std::size_t>(id)].id);
+        enableParam->beginChangeGesture();
+        owner.setPlainValue(id, next);
+        enableParam->endChangeGesture();
         repaint();
         return;
     }
+    dragging = tap;
     startLevel = owner.midiCc.valueFor(owner.values[static_cast<std::size_t>(id + 2)]);
-    for (int p : {id + 1, id + 2})
+    for (int p : {id, id + 1, id + 2})
         owner.parameters.getParameter(parameterSpecs()[static_cast<std::size_t>(p)].id)->beginChangeGesture();
     owner.setPlainValue(id, 1.0f);
     mouseDrag(e);
@@ -233,11 +254,7 @@ void TapGrid::mouseDrag(const juce::MouseEvent& e) {
 }
 
 void TapGrid::mouseUp(const juce::MouseEvent&) {
-    if (dragging < 0) return;
-    const int id = baseCount + dragging * 4;
-    for (int p : {id + 1, id + 2})
-        owner.parameters.getParameter(parameterSpecs()[static_cast<std::size_t>(p)].id)->endChangeGesture();
-    dragging = -1;
+    endDrag();
 }
 
 DelayEditor::DelayEditor(DelayProcessor& p) : AudioProcessorEditor(p), owner(p), grid(p) {
@@ -419,7 +436,16 @@ void DelayEditor::makeControl(int i) {
         auto c = std::make_unique<LockableControl<juce::ComboBox>>();
         c->onPopup = [this, i] { showLockMenu(i); };
         c->setTitle(spec.name);
-        c->setTooltip(spec.name);
+        c->setTooltip(spec.name + ". Host automatable.");
+        if (i == gridRate) c->setTooltip("Each grid step is this note length. T = triplet; D = dotted. Always tempo-synced. The longest delay is 96 seconds.");
+        if (i == routing) c->setTooltip("Stereo uses tap pan. Ping Pong crossfeeds each repeat so echoes bounce left and right. Mono sums the wet signal.");
+        if (i == character) c->setTooltip("Echo coloration: clean Digital, warm saturated Tape, dark companded BBD, or band-limited Lo-fi.");
+        if (i == hpSlope) c->setTooltip("High-pass filter slope inside the feedback loop (Off to 48 dB/oct).");
+        if (i == lpSlope) c->setTooltip("Low-pass filter slope inside the feedback loop (Off to 48 dB/oct).");
+        if (i == duckMode) c->setTooltip("Beat: rhythmic wet ducking. Input: duck echoes while incoming audio is loud. Sidechain: duck from another track.");
+        if (i == glitch) c->setTooltip("Chops the wet signal after the delay: Gate, Stutter, or a backwards slice.");
+        if (i == groove) c->setTooltip("Step timing feel: Manual swing knob, fixed Shuffle, or Broken four-step offset.");
+        if (i == freeze) c->setTooltip("Hold and loop the current delay buffer indefinitely without adding new dry input.");
         c->addItemList(juce::StringArray::fromTokens(spec.choices, "|", ""), 1);
         c->setColour(juce::ComboBox::outlineColourId, colour);
         c->setComponentID(spec.id);
@@ -468,12 +494,8 @@ void DelayEditor::makeControl(int i) {
     if (tooltipClient == nullptr) return;
     if (i == decay) tooltipClient->setTooltip("Progressive level falloff across the tap pattern. Feedback controls phrase repeats.");
     if (i == feedback) tooltipClient->setTooltip("Repeat the full phrase from the last active tap. Maximum 97%.");
-    if (i == gridRate) tooltipClient->setTooltip("Each grid step is this note length. T = triplet; D = dotted. Always tempo-synced. The longest delay is 96 seconds.");
     if (i == diffusion) tooltipClient->setTooltip("Smears each echo inside the feedback loop. Higher values make repeats denser.");
     if (i == shimmer) tooltipClient->setTooltip("Octave-up pitch-shifted recirculation inside the feedback loop for lush shimmer echoes.");
-    if (i == duckMode) tooltipClient->setTooltip("Beat: rhythmic wet ducking. Input: duck echoes while incoming audio is loud. Sidechain: duck from another track.");
-    if (i == routing) tooltipClient->setTooltip("Stereo uses tap pan. Ping Pong crossfeeds each repeat so echoes bounce left and right. Mono sums the wet signal.");
-    if (i == glitch) tooltipClient->setTooltip("Chops the wet signal after the delay: Gate, Stutter, or a backwards slice.");
     if (i == reverse) tooltipClient->setTooltip("Plays each echo backwards in tempo-synced chunks, with click-free crossfades.");
 }
 
@@ -639,6 +661,8 @@ juce::String DelayEditor::getTooltip() {
     const auto designPoint = (getMouseXYRelative().toFloat() / std::max(0.1f, scale)).toInt();
     if (kMeterPanelArea.contains(designPoint))
         return "Output level meter with 1 s peak hold. Click to clear clip latch.";
+    if (lowerPage == 0 && scopeFrame.getBounds().contains(designPoint))
+        return "Ducking gain-reduction and trigger scope.";
     return {};
 }
 
@@ -891,9 +915,18 @@ void DelayEditor::syncPresetDisplay() {
 void DelayEditor::showLockMenu(int paramIndex) {
     if (!juce::isPositiveAndBelow(paramIndex, parameterCount)) return;
     const auto& spec = parameterSpecs()[static_cast<std::size_t>(paramIndex)];
+    auto* control = controls[static_cast<std::size_t>(paramIndex)].get();
     const bool locked = owner.isParamLocked(spec.id);
+    const bool isSlider = dynamic_cast<juce::Slider*>(control) != nullptr;
+    const bool isPan = paramIndex >= baseCount && paramIndex < swing && (paramIndex - baseCount) % 4 == 3;
+    const float resetPlain = isPan ? 0.0f : spec.initial;
+
     juce::PopupMenu menu;
     menu.addItem(1, "Lock Param", true, locked);
+    menu.addItem(2, "Reset to Default");
+    if (isSlider)
+        menu.addItem(3, "Enter Value...");
+    menu.addSeparator();
     juce::PopupMenu cc;
     owner.midiCc.addMenuItems(cc, spec.id);
     menu.addSubMenu("MIDI CC", cc);
@@ -904,11 +937,25 @@ void DelayEditor::showLockMenu(int paramIndex) {
 
     juce::Component::SafePointer<DelayEditor> safeThis(this);
     const auto paramId = spec.id;
-    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(controls[static_cast<std::size_t>(paramIndex)].get()),
-        [safeThis, paramId, locked, values = std::move(valueItems)](int result) {
-            if (safeThis == nullptr) return;
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(control),
+        [safeThis, paramIndex, paramId, locked, resetPlain, values = std::move(valueItems)](int result) {
+            if (safeThis == nullptr || result <= 0) return;
             if (result == 1) {
                 safeThis->owner.setParamLocked(paramId, !locked);
+                return;
+            }
+            if (result == 2) {
+                safeThis->owner.midiCc.clearOverride(paramId);
+                if (auto* p = safeThis->owner.parameters.getParameter(paramId)) {
+                    p->beginChangeGesture();
+                    p->setValueNotifyingHost(p->convertTo0to1(resetPlain));
+                    p->endChangeGesture();
+                }
+                return;
+            }
+            if (result == 3) {
+                if (auto* s = dynamic_cast<juce::Slider*>(safeThis->controls[static_cast<std::size_t>(paramIndex)].get()))
+                    s->showTextBox();
                 return;
             }
             if (!safeThis->owner.midiCc.applyMenuItem(paramId, result))
@@ -967,6 +1014,8 @@ void DelayEditor::addSuiteButton(juce::TextButton& button, const juce::String& i
 }
 
 bool DelayEditor::keyPressed(const juce::KeyPress& key) {
+    if (dynamic_cast<juce::TextEditor*>(juce::Component::getCurrentlyFocusedComponent()) != nullptr)
+        return false;
     if (key.getModifiers().isCommandDown() &&
         (key.getKeyCode() == 'Z' || key.getTextCharacter() == 'z' || key.getTextCharacter() == 'Z')) {
         if (key.getModifiers().isShiftDown()) owner.history.redo();
