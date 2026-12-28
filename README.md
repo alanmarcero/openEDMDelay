@@ -2,7 +2,7 @@
 
 Beat-synced eight-tap delay effect plugin with analog tape, BBD, and lo-fi feedback engines, per-tap shaping, sidechain ducking, shimmer, reverse echoes, and wet-path glitch processing.
 
-[Download latest release](https://github.com/alanmarcero/openEDMDelay/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
+[Download latest release](https://github.com/alanmarcero/openEDMDelay/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
 ![openEDMDelay](docs/screenshots/preview.png)
 
@@ -40,7 +40,7 @@ FX & Glitch view:
 
 ## Installation
 
-Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest).
+Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager/releases/latest).
 
 Manual install (Windows x64):
 
