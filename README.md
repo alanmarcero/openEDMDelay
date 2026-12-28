@@ -2,7 +2,7 @@
 
 Beat-synced eight-tap delay effect plugin with analog tape, BBD, and lo-fi feedback engines, per-tap shaping, sidechain ducking, shimmer, reverse echoes, and wet-path glitch processing.
 
-[Download latest release](https://github.com/alanmarcero/openEDMDelay-releases/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
+[Download latest release](https://github.com/alanmarcero/openEDMDelay/releases/latest) | [Install with OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest) | [All plugins](https://alanmarcero.com/plugins)
 
 ![openEDMDelay](docs/screenshots/preview.png)
 
@@ -37,6 +37,24 @@ Groove & Taps view:
 FX & Glitch view:
 
 ![openEDMDelay FX and Glitch view](docs/screenshots/openEDMDelay-glitch.png)
+
+## Installation
+
+Recommended: install and keep the plugin updated with [OpenVST Manager](https://github.com/alanmarcero/alan-m-OpenVSTManager-releases/releases/latest).
+
+Manual install (Windows x64):
+
+1. Download `openEDMDelay-Windows-x64.zip` (and optionally `SHA256SUMS.txt`) from the [latest release](https://github.com/alanmarcero/openEDMDelay/releases/latest).
+2. Extract the formats you use:
+   - VST3: copy `openEDMDelay.vst3` to `C:\Program Files\Common Files\VST3`.
+   - Standalone: run `openEDMDelay.exe` from any folder.
+3. Rescan plugins in your DAW. Set Mix to 100% when placing the plugin on a send or auxiliary return.
+
+Standard plugin folders on other platforms (when using custom builds):
+
+- macOS VST3: `~/Library/Audio/Plug-Ins/VST3` or `/Library/Audio/Plug-Ins/VST3`
+- macOS AU: `~/Library/Audio/Plug-Ins/Components` or `/Library/Audio/Plug-Ins/Components`
+- Linux VST3: `~/.vst3`
 
 ## Formats and platforms
 
