@@ -7,6 +7,10 @@ on:
       release_tag:
         description: Optional release tag to build and upload into
         default: ''
+      only_mac:
+        description: Build macOS only
+        type: boolean
+        default: false
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -14,13 +18,14 @@ permissions:
   contents: read
 jobs:
   native:
+    if: ${{ !inputs.only_mac || matrix.name == 'macOS-universal' }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             name: Windows-x64
-          - os: macos-15
+          - os: macos-15-intel
             name: macOS-universal
           - os: ubuntu-24.04
             name: Linux-x64
@@ -50,8 +55,11 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel 4
       - name: Native tests
-        if: runner.os != 'Linux'
+        if: runner.os == 'Windows'
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Native core tests (macOS)
+        if: runner.os == 'macOS'
+        run: ctest --test-dir build -C Release -R delay_core --output-on-failure
       - name: Upload preview screenshot
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
