@@ -18,7 +18,6 @@ permissions:
   contents: read
 jobs:
   native:
-    if: ${{ !inputs.only_mac || matrix.name == 'macOS-universal' }}
     strategy:
       fail-fast: false
       matrix:
